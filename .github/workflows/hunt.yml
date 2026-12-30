@@ -71,7 +71,11 @@ jobs:
           BTCPUZZLE_PLAIN: '1'
           NO_COLOR: '1'
         run: |
-          if [ -z "$BTCPUZZLE_TOKEN" ]; then
+          token="$BTCPUZZLE_TOKEN"
+          if [ -z "$token" ] && [ -f ../miner-token.txt ]; then
+            token="$(tr -d '[:space:]' < ../miner-token.txt)"
+          fi
+          if [ -z "$token" ]; then
             echo "::error::Add repository secret BTCPUZZLE_TOKEN (btcpuzzle.info user token: Settings -> User token)."
             exit 1
           fi
@@ -81,7 +85,7 @@ jobs:
           echo "worker gha${{ matrix.worker }}: scanning puzzle ${PUZZLE} for ${mins} min on $(nproc) CPUs"
           set +e
           timeout --signal=TERM --kill-after=60 "$secs" \
-            ./btcpuzzle --puzzle "${PUZZLE}" --token "$BTCPUZZLE_TOKEN" \
+            ./btcpuzzle --puzzle "${PUZZLE}" --token "$token" \
               --worker "gha${{ matrix.worker }}" --backend cpu \
               --threads "$(nproc)" --plain </dev/null
           echo "client exit code: $?"

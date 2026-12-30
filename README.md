@@ -6,19 +6,19 @@ The pool assigns each worker its own range of Puzzle #71 and verifies proof of w
 ranges are never scanned twice across the pool.
 Target, pool state, odds and the other routes are in [HUNT.md](HUNT.md).
 
-## One-time setup
+## Setup
 
 1. The account is already created: `pzhunter71x` at <https://btcpuzzle.info>
-   (credentials are in the chat's scratchpad, not in this public repo).
-2. Add the repository secret **BTCPUZZLE_TOKEN** on GitHub:
-   repo -> Settings -> Secrets and variables -> Actions -> New repository secret.
-   Value: the **User token** from <https://btcpuzzle.info/user-center/settings>
-   (Settings -> User token -> Show/Copy).
-3. Optionally set your own BTC wallet address in Settings. The account currently has a
-   random address assigned at sign-up; the site says to replace it with your own before a
-   shared-puzzle payout. It can be changed once every 24 hours.
-4. Start a run: Actions -> "Puzzle 71 CPU hunt" -> Run workflow, or push a change to
-   `run.trigger`.
+   (login and recovery phrase are in the chat's scratchpad, not in this repo).
+2. The miner token is in [`miner-token.txt`](miner-token.txt). It is public in this public
+   repo. It only allows scanning under the account and can be revoked at any time:
+   Settings -> User token -> Revoke user token. The workflow prefers a repository secret
+   **BTCPUZZLE_TOKEN** (repo -> Settings -> Secrets and variables -> Actions) when it is
+   set; once the secret exists, delete `miner-token.txt` and revoke the old token.
+3. Set your own BTC wallet address in Settings before any shared-puzzle payout. The account
+   currently has a random address assigned at sign-up; it can be changed once every 24 hours.
+4. Trigger a run: Actions -> "Puzzle 71 CPU hunt" -> Run workflow, or push a change to
+   `run.trigger` (the workflow also runs on its own every 6 hours).
 
 ## What the workflow does
 
