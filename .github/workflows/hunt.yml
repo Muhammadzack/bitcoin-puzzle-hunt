@@ -46,15 +46,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Require token secret
-        env:
-          TOKEN: ${{ secrets.BTCPUZZLE_TOKEN }}
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::Add repository secret BTCPUZZLE_TOKEN (btcpuzzle.info user token: Settings -> User token)."
-            exit 1
-          fi
-
       - name: Restore range progress
         uses: actions/cache@v4
         with:
@@ -80,6 +71,10 @@ jobs:
           BTCPUZZLE_PLAIN: '1'
           NO_COLOR: '1'
         run: |
+          if [ -z "$BTCPUZZLE_TOKEN" ]; then
+            echo "::error::Add repository secret BTCPUZZLE_TOKEN (btcpuzzle.info user token: Settings -> User token)."
+            exit 1
+          fi
           mins="${{ github.event.inputs.minutes || '330' }}"
           if [ "$mins" -gt 340 ]; then mins=340; fi
           secs=$(( mins * 60 ))
