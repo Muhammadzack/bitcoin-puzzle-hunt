@@ -1,0 +1,97 @@
+name: Puzzle 71 CPU hunt
+
+# Runs the official btcpuzzle.info client (v2, CPU backend) on free
+# GitHub-hosted Linux runners, joined to the solo Puzzle #71 pool.
+# The pool assigns each worker its own range and checks proof of work,
+# so no key range is scanned twice across the pool.
+#
+# Setup (once): repository secret BTCPUZZLE_TOKEN = the user token from
+# https://btcpuzzle.info/user-center/settings
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'   # every 6 hours
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Minutes each worker runs (max 340)'
+        default: '330'
+  push:
+    paths:
+      - 'run.trigger'
+
+concurrency:
+  group: puzzle71-hunt
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CLIENT_VERSION: v2.0.2
+  CLIENT_URL: https://github.com/ilkerccom/btcpuzzle-v2/releases/download/v2.0.2/btcpuzzle-2.0.2-linux-x64.tar.gz
+  CLIENT_SHA256: 8b985bf98e040d941f18296a5ddca91e034e75162da5f66348be41a6a1736204
+  PUZZLE: '71'
+
+jobs:
+  worker:
+    name: CPU worker ${{ matrix.worker }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        worker: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require token secret
+        env:
+          TOKEN: ${{ secrets.BTCPUZZLE_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Add repository secret BTCPUZZLE_TOKEN (btcpuzzle.info user token: Settings -> User token)."
+            exit 1
+          fi
+
+      - name: Restore range progress
+        uses: actions/cache@v4
+        with:
+          path: run/ranges
+          key: puzzle71-worker${{ matrix.worker }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            puzzle71-worker${{ matrix.worker }}-
+
+      - name: Download and verify btcpuzzle client ${{ env.CLIENT_VERSION }}
+        run: |
+          mkdir -p run/pkg
+          curl -fsSL --retry 3 -o run/btcpuzzle.tar.gz "$CLIENT_URL"
+          echo "${CLIENT_SHA256}  run/btcpuzzle.tar.gz" | sha256sum -c -
+          tar -xzf run/btcpuzzle.tar.gz --strip-components=1 -C run/pkg
+          find run/pkg -type f -name btcpuzzle -exec cp {} run/btcpuzzle \;
+          chmod +x run/btcpuzzle
+          run/btcpuzzle devices || true
+
+      - name: Scan Puzzle ${{ env.PUZZLE }} (CPU, ${{ matrix.worker }})
+        working-directory: run
+        env:
+          BTCPUZZLE_TOKEN: ${{ secrets.BTCPUZZLE_TOKEN }}
+          BTCPUZZLE_PLAIN: '1'
+          NO_COLOR: '1'
+        run: |
+          mins="${{ github.event.inputs.minutes || '330' }}"
+          if [ "$mins" -gt 340 ]; then mins=340; fi
+          secs=$(( mins * 60 ))
+          echo "worker gha${{ matrix.worker }}: scanning puzzle ${PUZZLE} for ${mins} min on $(nproc) CPUs"
+          set +e
+          timeout --signal=TERM --kill-after=60 "$secs" \
+            ./btcpuzzle --puzzle "${PUZZLE}" --token "$BTCPUZZLE_TOKEN" \
+              --worker "gha${{ matrix.worker }}" --backend cpu \
+              --threads "$(nproc)" --plain </dev/null
+          echo "client exit code: $?"
+          if ls WINNER_*.txt >/dev/null 2>&1; then
+            echo "::notice::WINNER FILE PRESENT - a key may have been found!"
+            ls -la WINNER_*.txt
+          fi
+          exit 0
